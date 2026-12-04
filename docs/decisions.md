@@ -25,8 +25,8 @@ Alternatives:
   custom events at every step for the control room, and the plant and its tools run
   locally.
 - **Own loop on the provider's official SDK (chosen):** a few dozen lines per agent,
-  full control of every step, events and traces wherever needed, and it can be
-  explained end to end in an interview.
+  full control of every step, events and traces wherever needed, and every part of
+  the orchestration stays visible and easy to reason about.
 
 If it proves worthwhile later, the coordinator can be rewritten in LangGraph and the two
 compared: that would be one more finding of the project.
@@ -68,3 +68,35 @@ The code will have a thin LLM-client layer so that each agent's model is configu
 **Open (before phase 6).** Candidate: React + Vite with React Flow (agent graph) and a
 charting library for the sensors, connected over WebSocket. Streamlit, used in the RAG
 project, is a poor fit for a view that updates itself in real time.
+
+## D7. Storage: Postgres + TimescaleDB from phase 1
+
+**Decided (phase 0).**
+
+The system stores two very different kinds of data: **sensor time series** (many rows,
+one per reading, almost always queried by time window) and **business data**
+(machines, inventory, technicians, shifts, production schedule, work orders), which are
+related tables.
+
+Alternatives:
+- **SQLite + Parquet files:** simplest to start with, but SQLite handles concurrent
+  writes poorly (several services writing readings and work orders at once from phase
+  5) and would force a migration halfway through the project.
+- **A dedicated time-series database (InfluxDB) plus a relational one:** two systems to
+  run, back up and keep consistent, and queries that join readings with machines become
+  harder.
+- **Postgres + TimescaleDB (chosen):** Postgres is the most widely used open-source
+  relational database in industry. TimescaleDB is a Postgres extension that turns a
+  table into a *hypertable*, automatically partitioned by time, so both kinds of data
+  live in one database and can be queried together with plain SQL.
+
+Storage is kept under control from the start:
+- **Compression** of old chunks of sensor data (typically a 90 %+ reduction for
+  time series).
+- **Retention policies** that drop raw readings past a set age, keeping only
+  pre-computed aggregates (*continuous aggregates*, e.g. per-minute averages) for
+  history.
+
+It runs in Docker (Docker Compose locally, a service container in GitHub Actions), so
+the setup is the same on every machine. Starting with it in phase 1 means the
+simulator, the tools and the tests are written once against the final database.
