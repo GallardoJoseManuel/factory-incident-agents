@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets
+.env
+
+# Generated data (reproducible from a seed)
+data/generated/
+
+# Editor and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
